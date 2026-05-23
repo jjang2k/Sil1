@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>오늘 뭐 먹지? 🍽️</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    background: linear-gradient(135deg, #fef6e4 0%, #f3d2c1 100%);
+    min-height: 100vh;
+    padding: 20px;
+    color: #001858;
+  }
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  h1 {
+    text-align: center;
+    font-size: 2rem;
+    margin-bottom: 24px;
+    color: #001858;
+  }
+  .card {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 4px 12px rgba(0, 24, 88, 0.08);
+  }
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .control-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .control-label {
+    font-weight: 600;
+    min-width: 80px;
+  }
+  .category-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 2px solid #ddd;
+    background: white;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .chip.active[data-cat="한식"] { background: #E74C3C; color: white; border-color: #E74C3C; }
+  .chip.active[data-cat="일식"] { background: #3498DB; color: white; border-color: #3498DB; }
+  .chip.active[data-cat="양식"] { background: #F39C12; color: white; border-color: #F39C12; }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+  }
+  input[type="range"] {
+    flex: 1;
+    accent-color: #f582ae;
+  }
+  .recent-num {
+    min-width: 24px;
+    text-align: center;
+    font-weight: 700;
+    color: #f582ae;
+  }
+  .roulette-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 0;
+  }
+  .roulette-container {
+    position: relative;
+    width: 360px;
+    height: 360px;
+    max-width: 90vw;
+    max-height: 90vw;
+  }
+  .pointer {
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 18px solid transparent;
+    border-right: 18px solid transparent;
+    border-top: 28px solid #001858;
+    z-index: 10;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+  }
+  .wheel {
+    width: 100%;
+    height: 100%;
+    transition: transform 4s cubic-bezier(0.17, 0.67, 0.3, 1);
+    transform-origin: 50% 50%;
+  }
+  .wheel.spinning {
+    pointer-events: none;
+  }
+  .spin-btn {
+    margin-top: 20px;
+    padding: 14px 40px;
+    font-size: 1.2rem;
+    font-weight: 700;
+    background: #f582ae;
+    color: white;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(245, 130, 174, 0.4);
+    transition: transform 0.1s, box-shadow 0.2s;
+  }
+  .spin-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(245, 130, 174, 0.5);
+  }
+  .spin-btn:active:not(:disabled) { transform: translateY(0); }
+  .spin-btn:disabled {
+    background: #ccc;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .result {
+    margin-top: 16px;
+    text-align: center;
+    min-height: 60px;
+  }
+  .result.hidden { display: none; }
+  .result-text {
+    font-size: 1.8rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+    animation: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes pop {
+    0% { transform: scale(0.5); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .result-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+  .result-actions button {
+    padding: 8px 18px;
+    border-radius: 999px;
+    border: none;
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+  .btn-confirm {
+    background: #001858;
+    color: white;
+  }
+  .btn-respin {
+    background: #f3d2c1;
+    color: #001858;
+  }
+  .empty-msg {
+    color: #888;
+    font-style: italic;
+    margin-top: 12px;
+  }
+  details {
+    margin-top: 4px;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 4px 0;
+    user-select: none;
+  }
+  summary:hover { color: #f582ae; }
+  .menu-group {
+    margin-top: 14px;
+  }
+  .menu-group-title {
+    font-weight: 600;
+    margin-bottom: 8px;
+    font-size: 0.95rem;
+  }
+  .menu-group-title[data-cat="한식"] { color: #E74C3C; }
+  .menu-group-title[data-cat="일식"] { color: #3498DB; }
+  .menu-group-title[data-cat="양식"] { color: #F39C12; }
+  .menu-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .menu-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    background: #fef6e4;
+    border-radius: 999px;
+    font-size: 0.85rem;
+  }
+  .menu-tag .del {
+    cursor: pointer;
+    color: #aaa;
+    font-weight: 700;
+    margin-left: 2px;
+  }
+  .menu-tag .del:hover { color: #E74C3C; }
+  .add-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .add-row input, .add-row select {
+    padding: 6px 10px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 0.9rem;
+  }
+  .add-row input { flex: 1; min-width: 0; }
+  .add-row button {
+    padding: 6px 14px;
+    background: #001858;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .recent-list {
+    list-style: none;
+    margin-top: 10px;
+  }
+  .recent-list li {
+    padding: 6px 0;
+    border-bottom: 1px solid #f0f0f0;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.95rem;
+  }
+  .recent-list li:last-child { border-bottom: none; }
+  .recent-list .ts {
+    color: #999;
+    font-size: 0.85rem;
+  }
+  .recent-empty {
+    color: #aaa;
+    font-style: italic;
+    margin-top: 8px;
+  }
+  .clear-recent {
+    margin-top: 10px;
+    background: none;
+    border: 1px solid #ddd;
+    padding: 4px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    color: #666;
+  }
+  .clear-recent:hover { background: #fafafa; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🍽️ 오늘 뭐 먹지?</h1>
+
+  <div class="card">
+    <div class="controls">
+      <div class="control-row">
+        <span class="control-label">카테고리</span>
+        <div class="category-chips" id="categoryChips">
+          <button class="chip active" data-cat="한식">한식</button>
+          <button class="chip active" data-cat="일식">일식</button>
+          <button class="chip active" data-cat="양식">양식</button>
+        </div>
+      </div>
+      <div class="control-row">
+        <span class="control-label">최근 제외</span>
+        <div class="slider-row">
+          <input type="range" id="excludeSlider" min="0" max="10" value="3">
+          <span class="recent-num" id="excludeNum">3</span>
+          <span style="font-size: 0.85rem; color: #888;">개</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="roulette-wrap">
+      <div class="roulette-container">
+        <div class="pointer"></div>
+        <svg class="wheel" id="wheel" viewBox="0 0 400 400"></svg>
+      </div>
+      <button class="spin-btn" id="spinBtn">돌리기 🎲</button>
+      <div class="result hidden" id="result">
+        <div class="result-text" id="resultText"></div>
+        <div class="result-actions">
+          <button class="btn-confirm" id="btnConfirm">먹었어요 ✓</button>
+          <button class="btn-respin" id="btnRespin">다시 돌리기</button>
+        </div>
+      </div>
+      <div class="empty-msg hidden" id="emptyMsg">조건에 맞는 메뉴가 없어요. 카테고리를 더 켜거나 최근 제외 수를 줄여보세요.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>메뉴 관리</summary>
+      <div id="menuGroups"></div>
+      <div class="add-row">
+        <input type="text" id="newMenuName" placeholder="새 메뉴 이름" maxlength="20">
+        <select id="newMenuCat">
+          <option value="한식">한식</option>
+          <option value="일식">일식</option>
+          <option value="양식">양식</option>
+        </select>
+        <button id="addMenuBtn">추가</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>최근 먹은 기록</summary>
+      <ul class="recent-list" id="recentList"></ul>
+      <button class="clear-recent" id="clearRecentBtn">기록 초기화</button>
+    </details>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = "menu-roulette-v1";
+  const CAT_COLORS = { "한식": "#E74C3C", "일식": "#3498DB", "양식": "#F39C12" };
+  const SAMPLE_MENUS = [
+    ["한식", ["김치찌개","된장찌개","비빔밥","불고기","제육볶음","김밥","떡볶이","순두부찌개","갈비탕","냉면"]],
+    ["일식", ["라멘","초밥","우동","돈카츠","규동","카레","오므라이스","텐동","야키소바","가츠동"]],
+    ["양식", ["파스타","피자","스테이크","햄버거","샐러드","리조또","샌드위치","오믈렛","카르보나라","라자냐"]],
+  ];
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function loadState() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      try { return JSON.parse(raw); } catch (e) {}
+    }
+    const menus = [];
+    SAMPLE_MENUS.forEach(([cat, names]) => {
+      names.forEach(name => menus.push({ id: uid(), name, category: cat }));
+    });
+    return {
+      menus,
+      recent: [],
+      settings: {
+        categories: { "한식": true, "일식": true, "양식": true },
+        excludeRecentN: 3,
+      },
+    };
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  let state = loadState();
+  let currentRotation = 0;
+  let isSpinning = false;
+  let lastResult = null;
+
+  function getCandidates() {
+    const excludeIds = new Set(
+      state.recent.slice(0, state.settings.excludeRecentN).map(r => r.id)
+    );
+    return state.menus.filter(m =>
+      state.settings.categories[m.category] && !excludeIds.has(m.id)
+    );
+  }
+
+  function polarToCartesian(cx, cy, r, angleDeg) {
+    const rad = (angleDeg - 90) * Math.PI / 180;
+    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+  }
+
+  function describeSector(cx, cy, r, startAngle, endAngle) {
+    const start = polarToCartesian(cx, cy, r, endAngle);
+    const end = polarToCartesian(cx, cy, r, startAngle);
+    const largeArc = endAngle - startAngle <= 180 ? 0 : 1;
+    return `M ${cx} ${cy} L ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 0 ${end.x} ${end.y} Z`;
+  }
+
+  function renderWheel() {
+    const wheel = document.getElementById("wheel");
+    const candidates = getCandidates();
+    wheel.innerHTML = "";
+
+    const cx = 200, cy = 200, r = 195;
+
+    if (candidates.length === 0) {
+      document.getElementById("emptyMsg").classList.remove("hidden");
+      document.getElementById("spinBtn").disabled = true;
+      const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      circle.setAttribute("cx", cx);
+      circle.setAttribute("cy", cy);
+      circle.setAttribute("r", r);
+      circle.setAttribute("fill", "#eee");
+      wheel.appendChild(circle);
+      return;
+    }
+    document.getElementById("emptyMsg").classList.add("hidden");
+    document.getElementById("spinBtn").disabled = false;
+
+    const n = candidates.length;
+    const sectorAngle = 360 / n;
+    const fontSize = n <= 8 ? 18 : n <= 16 ? 14 : n <= 24 ? 11 : 9;
+
+    candidates.forEach((menu, i) => {
+      const startAngle = i * sectorAngle;
+      const endAngle = (i + 1) * sectorAngle;
+      const midAngle = (startAngle + endAngle) / 2;
+
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", describeSector(cx, cy, r, startAngle, endAngle));
+      path.setAttribute("fill", CAT_COLORS[menu.category]);
+      path.setAttribute("stroke", "white");
+      path.setAttribute("stroke-width", "2");
+      path.setAttribute("opacity", i % 2 === 0 ? "1" : "0.85");
+      wheel.appendChild(path);
+
+      const textRadius = r * 0.68;
+      const textPos = polarToCartesian(cx, cy, textRadius, midAngle);
+      const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      text.setAttribute("x", textPos.x);
+      text.setAttribute("y", textPos.y);
+      text.setAttribute("fill", "white");
+      text.setAttribute("font-size", fontSize);
+      text.setAttribute("font-weight", "700");
+      text.setAttribute("text-anchor", "middle");
+      text.setAttribute("dominant-baseline", "middle");
+      text.setAttribute("transform", `rotate(${midAngle} ${textPos.x} ${textPos.y})`);
+      text.textContent = menu.name;
+      wheel.appendChild(text);
+    });
+
+    const hub = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    hub.setAttribute("cx", cx);
+    hub.setAttribute("cy", cy);
+    hub.setAttribute("r", 22);
+    hub.setAttribute("fill", "white");
+    hub.setAttribute("stroke", "#001858");
+    hub.setAttribute("stroke-width", "3");
+    wheel.appendChild(hub);
+  }
+
+  function spin() {
+    if (isSpinning) return;
+    const candidates = getCandidates();
+    if (candidates.length === 0) return;
+
+    const wheel = document.getElementById("wheel");
+    const resultEl = document.getElementById("result");
+    resultEl.classList.add("hidden");
+
+    isSpinning = true;
+    wheel.classList.add("spinning");
+
+    const n = candidates.length;
+    const sectorAngle = 360 / n;
+    const winnerIndex = Math.floor(Math.random() * n);
+    const winnerCenter = (winnerIndex + 0.5) * sectorAngle;
+    const jitter = (Math.random() - 0.5) * (sectorAngle * 0.6);
+
+    const targetAngle = 360 * 5 + (360 - winnerCenter) + jitter;
+    currentRotation = currentRotation - (currentRotation % 360) + targetAngle;
+    wheel.style.transform = `rotate(${currentRotation}deg)`;
+
+    const onEnd = () => {
+      wheel.removeEventListener("transitionend", onEnd);
+      isSpinning = false;
+      wheel.classList.remove("spinning");
+      lastResult = candidates[winnerIndex];
+      document.getElementById("resultText").textContent = `${lastResult.name} 🎉`;
+      document.getElementById("resultText").style.color = CAT_COLORS[lastResult.category];
+      resultEl.classList.remove("hidden");
+    };
+    wheel.addEventListener("transitionend", onEnd);
+  }
+
+  function confirmEaten() {
+    if (!lastResult) return;
+    state.recent.unshift({ id: lastResult.id, name: lastResult.name, ts: Date.now() });
+    state.recent = state.recent.slice(0, 50);
+    saveState();
+    renderRecent();
+    document.getElementById("result").classList.add("hidden");
+    lastResult = null;
+    renderWheel();
+  }
+
+  function respin() {
+    lastResult = null;
+    document.getElementById("result").classList.add("hidden");
+    spin();
+  }
+
+  function renderMenuGroups() {
+    const container = document.getElementById("menuGroups");
+    container.innerHTML = "";
+    ["한식", "일식", "양식"].forEach(cat => {
+      const group = state.menus.filter(m => m.category === cat);
+      const div = document.createElement("div");
+      div.className = "menu-group";
+      const title = document.createElement("div");
+      title.className = "menu-group-title";
+      title.setAttribute("data-cat", cat);
+      title.textContent = `${cat} (${group.length})`;
+      div.appendChild(title);
+      const tags = document.createElement("div");
+      tags.className = "menu-tags";
+      group.forEach(m => {
+        const tag = document.createElement("span");
+        tag.className = "menu-tag";
+        tag.innerHTML = `${m.name}<span class="del" data-id="${m.id}">×</span>`;
+        tags.appendChild(tag);
+      });
+      div.appendChild(tags);
+      container.appendChild(div);
+    });
+  }
+
+  function relativeTime(ts) {
+    const diff = Date.now() - ts;
+    const s = Math.floor(diff / 1000);
+    if (s < 60) return "방금";
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m}분 전`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}시간 전`;
+    const d = Math.floor(h / 24);
+    return `${d}일 전`;
+  }
+
+  function renderRecent() {
+    const list = document.getElementById("recentList");
+    list.innerHTML = "";
+    const recent = state.recent.slice(0, 10);
+    if (recent.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "recent-empty";
+      empty.textContent = "아직 기록이 없어요";
+      list.appendChild(empty);
+      return;
+    }
+    recent.forEach(r => {
+      const li = document.createElement("li");
+      li.innerHTML = `<span>${r.name}</span><span class="ts">${relativeTime(r.ts)}</span>`;
+      list.appendChild(li);
+    });
+  }
+
+  function addMenu() {
+    const nameInput = document.getElementById("newMenuName");
+    const catSelect = document.getElementById("newMenuCat");
+    const name = nameInput.value.trim();
+    if (!name) return;
+    if (state.menus.some(m => m.name === name && m.category === catSelect.value)) {
+      alert("이미 같은 카테고리에 있는 메뉴예요");
+      return;
+    }
+    state.menus.push({ id: uid(), name, category: catSelect.value });
+    saveState();
+    nameInput.value = "";
+    renderMenuGroups();
+    renderWheel();
+  }
+
+  document.getElementById("categoryChips").addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    const cat = chip.dataset.cat;
+    state.settings.categories[cat] = !state.settings.categories[cat];
+    chip.classList.toggle("active", state.settings.categories[cat]);
+    saveState();
+    renderWheel();
+  });
+
+  const slider = document.getElementById("excludeSlider");
+  slider.value = state.settings.excludeRecentN;
+  document.getElementById("excludeNum").textContent = state.settings.excludeRecentN;
+  slider.addEventListener("input", () => {
+    state.settings.excludeRecentN = parseInt(slider.value, 10);
+    document.getElementById("excludeNum").textContent = slider.value;
+    saveState();
+    renderWheel();
+  });
+
+  document.getElementById("spinBtn").addEventListener("click", spin);
+  document.getElementById("btnConfirm").addEventListener("click", confirmEaten);
+  document.getElementById("btnRespin").addEventListener("click", respin);
+
+  document.getElementById("addMenuBtn").addEventListener("click", addMenu);
+  document.getElementById("newMenuName").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") addMenu();
+  });
+
+  document.getElementById("menuGroups").addEventListener("click", (e) => {
+    if (!e.target.classList.contains("del")) return;
+    const id = e.target.dataset.id;
+    state.menus = state.menus.filter(m => m.id !== id);
+    saveState();
+    renderMenuGroups();
+    renderWheel();
+  });
+
+  document.getElementById("clearRecentBtn").addEventListener("click", () => {
+    if (!confirm("최근 먹은 기록을 모두 지울까요?")) return;
+    state.recent = [];
+    saveState();
+    renderRecent();
+    renderWheel();
+  });
+
+  for (const cat in state.settings.categories) {
+    const chip = document.querySelector(`.chip[data-cat="${cat}"]`);
+    if (chip) chip.classList.toggle("active", state.settings.categories[cat]);
+  }
+
+  renderWheel();
+  renderMenuGroups();
+  renderRecent();
+</script>
+</body>
+</html>
