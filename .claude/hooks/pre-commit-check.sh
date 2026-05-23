@@ -6,8 +6,6 @@
 
 set -u
 
-echo "[$(date '+%Y-%m-%d %H:%M:%S')] hook invoked" >> /tmp/claude-hook-debug.log
-
 INPUT=$(cat)
 TOOL_NAME=$(printf '%s' "$INPUT" | /usr/bin/python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("tool_name",""))' 2>/dev/null || echo "")
 COMMAND=$(printf '%s' "$INPUT" | /usr/bin/python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("tool_input",{}).get("command",""))' 2>/dev/null || echo "")
@@ -22,6 +20,11 @@ fi
 
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(pwd)}"
 cd "$PROJECT_DIR" || { echo "❌ pre-commit: cannot cd to $PROJECT_DIR" >&2; exit 2; }
+
+# stderr 출력을 결과 파일에도 함께 기록 → commit 후 cat /tmp/claude-hook-last-run.log 로 확인
+LOG_FILE="/tmp/claude-hook-last-run.log"
+: > "$LOG_FILE"
+exec 2> >(tee -a "$LOG_FILE" >&2)
 
 echo "🔍 Pre-commit checks running in $PROJECT_DIR" >&2
 
