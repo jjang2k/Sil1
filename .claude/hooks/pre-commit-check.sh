@@ -6,6 +6,8 @@
 
 set -u
 
+echo "[$(date '+%Y-%m-%d %H:%M:%S')] hook invoked" >> /tmp/claude-hook-debug.log
+
 INPUT=$(cat)
 TOOL_NAME=$(printf '%s' "$INPUT" | /usr/bin/python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("tool_name",""))' 2>/dev/null || echo "")
 COMMAND=$(printf '%s' "$INPUT" | /usr/bin/python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("tool_input",{}).get("command",""))' 2>/dev/null || echo "")
